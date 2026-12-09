@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ethio_home}
+      POSTGRES_USER: ${POSTGRES_USER:-ethio_home}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_CORS_ALLOWED_ORIGINS: ${DJANGO_CORS_ALLOWED_ORIGINS:-http://localhost}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ethio_home}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ethio_home}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - media_data:/app/media
+      - private_data:/app/private_uploads
+      - static_data:/app/staticfiles
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: website/Dockerfile
+      args:
+        VITE_API_URL: /api
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    volumes:
+      - media_data:/media:ro
+      - static_data:/static:ro
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  media_data:
+  private_data:
+  static_data:

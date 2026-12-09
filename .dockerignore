@@ -1,0 +1,11 @@
+.env
+.git
+**/node_modules
+**/__pycache__
+**/*.py[cod]
+**/*.sqlite3
+**/.dart_tool
+**/build
+**/private_uploads
+**/media
+website/dist
